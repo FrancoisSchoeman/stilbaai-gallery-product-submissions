@@ -5,6 +5,9 @@ import { userProfiles } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { ProductForm } from '@/components/product-form';
 
+// Applies to the submitProduct server action invoked from this page.
+export const maxDuration = 60;
+
 export default async function NewProductPage() {
   const session = await getServerSession();
 

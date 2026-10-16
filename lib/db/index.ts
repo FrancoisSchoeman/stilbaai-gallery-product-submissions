@@ -9,8 +9,10 @@ const poolConnection = mysql.createPool({
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
   waitForConnections: true,
-  connectionLimit: 10,
+  // Each serverless instance has its own pool; shared MySQL hosts cap connections per user.
+  connectionLimit: 3,
   queueLimit: 0,
+  enableKeepAlive: true,
 });
 
 export const db = drizzle(poolConnection, { schema, mode: 'default' });

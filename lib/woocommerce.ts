@@ -29,14 +29,14 @@ interface WCProduct {
 
 function getAuthHeader() {
   const credentials = Buffer.from(
-    `${WC_CONSUMER_KEY}:${WC_CONSUMER_SECRET}`
+    `${WC_CONSUMER_KEY}:${WC_CONSUMER_SECRET}`,
   ).toString('base64');
   return `Basic ${credentials}`;
 }
 
 async function wcFetch<T>(
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
 ): Promise<T> {
   const url = `${WC_URL}/wp-json/wc/v3${endpoint}`;
 
@@ -70,7 +70,7 @@ export async function findOrCreateCategory(name: string): Promise<number> {
   // First, try to find existing category
   const categories = await getCategories();
   const existing = categories.find(
-    (cat) => cat.name.toLowerCase() === name.toLowerCase()
+    (cat) => cat.name.toLowerCase() === name.toLowerCase(),
   );
 
   if (existing) {
@@ -98,7 +98,7 @@ export async function findOrCreateTag(name: string): Promise<number> {
   // First, try to find existing tag
   const tags = await getTags();
   const existing = tags.find(
-    (tag) => tag.name.toLowerCase() === name.toLowerCase()
+    (tag) => tag.name.toLowerCase() === name.toLowerCase(),
   );
 
   if (existing) {
@@ -138,7 +138,7 @@ export async function getProduct(productId: number): Promise<WCProduct | null> {
 }
 
 export async function getProductsBatch(
-  productIds: number[]
+  productIds: number[],
 ): Promise<Map<number, WCProduct>> {
   const results = new Map<number, WCProduct>();
 
@@ -147,7 +147,7 @@ export async function getProductsBatch(
   try {
     // WooCommerce allows filtering by include param
     const products = await wcFetch<WCProduct[]>(
-      `/products?include=${productIds.join(',')}&per_page=100`
+      `/products?include=${productIds.join(',')}&per_page=100`,
     );
 
     for (const product of products) {
@@ -161,7 +161,7 @@ export async function getProductsBatch(
 }
 
 export async function createProduct(
-  data: CreateProductData
+  data: CreateProductData,
 ): Promise<WCProduct> {
   const productData: Record<string, unknown> = {
     name: data.name,
@@ -189,28 +189,17 @@ export async function createProduct(
 // ============================================
 
 export async function uploadMedia(
-  imageData: string, // Base64 encoded image
-  filename: string
+  buffer: Buffer,
+  contentType: string,
+  filename: string,
 ): Promise<number> {
   const WP_MEDIA_URL =
     process.env.WP_MEDIA_URL || `${WC_URL}/wp-json/wp/v2/media`;
   const WP_USERNAME = process.env.WP_USERNAME;
   const WP_PASSWORD = process.env.WP_PASSWORD;
 
-  // Convert base64 to buffer
-  const base64Data = imageData.replace(/^data:image\/\w+;base64,/, '');
-  const buffer = Buffer.from(base64Data, 'base64');
-
-  // Determine content type from filename or base64 header
-  let contentType = 'image/jpeg';
-  if (imageData.includes('data:image/png')) {
-    contentType = 'image/png';
-  } else if (imageData.includes('data:image/webp')) {
-    contentType = 'image/webp';
-  }
-
   const credentials = Buffer.from(`${WP_USERNAME}:${WP_PASSWORD}`).toString(
-    'base64'
+    'base64',
   );
 
   const response = await fetch(WP_MEDIA_URL, {
@@ -220,7 +209,7 @@ export async function uploadMedia(
       'Content-Type': contentType,
       'Content-Disposition': `attachment; filename="${filename}"`,
     },
-    body: buffer,
+    body: new Uint8Array(buffer),
   });
 
   if (!response.ok) {

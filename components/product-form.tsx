@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { Loader2, DollarSign, Palette, Ruler, ImageIcon } from 'lucide-react';
-import { ImageUpload } from './image-upload';
+import { ImageUpload, type UploadedImage } from './image-upload';
 import { ComboboxInput } from './combobox-input';
 
 interface CategoryTag {
@@ -47,7 +47,7 @@ export function ProductForm() {
     medium: '',
   });
 
-  const [images, setImages] = useState<string[]>([]);
+  const [images, setImages] = useState<UploadedImage[]>([]);
 
   useEffect(() => {
     async function loadOptions() {
@@ -62,7 +62,7 @@ export function ProductForm() {
   }, []);
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -93,7 +93,7 @@ export function ProductForm() {
         length: parseFloat(formData.length),
         width: parseFloat(formData.width),
         medium: formData.medium,
-        images,
+        images: images.map((img) => img.mediaId),
       };
 
       const result = await submitProduct(productData);
@@ -104,12 +104,15 @@ export function ProductForm() {
       }
 
       toast.success(
-        'Artwork submitted successfully! The gallery will review it shortly.'
+        'Artwork submitted successfully! The gallery will review it shortly.',
       );
       router.push('/products');
       router.refresh();
-    } catch {
-      toast.error('An unexpected error occurred');
+    } catch (error) {
+      console.error('Submit error:', error);
+      toast.error(
+        'Submission failed. Please check your connection and try again.',
+      );
     } finally {
       setIsLoading(false);
     }

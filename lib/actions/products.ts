@@ -10,7 +10,6 @@ import {
   findOrCreateCategory,
   findOrCreateTag,
   createProduct,
-  uploadMedia,
   getCategories,
   getTags,
   getProductsBatch,
@@ -28,7 +27,7 @@ const productSchema = z.object({
   width: z.number().min(1, 'Width is required'),
   medium: z.string().min(1, 'Medium is required'),
   images: z
-    .array(z.string())
+    .array(z.number().int().positive())
     .min(1, 'At least one image is required')
     .max(3, 'Maximum 3 images'),
 });
@@ -189,15 +188,8 @@ export async function submitProduct(data: ProductFormData) {
     // Calculate artist payout (55%)
     const artistPayout = (sellingPrice * 0.55).toFixed(2);
 
-    // 1. Upload images to WordPress
-    const imageIds: number[] = [];
-    for (let i = 0; i < images.length; i++) {
-      const filename = `${title.replace(/\s+/g, '-').toLowerCase()}-${
-        i + 1
-      }-${Date.now()}.jpg`;
-      const mediaId = await uploadMedia(images[i], filename);
-      imageIds.push(mediaId);
-    }
+    // 1. Images are already uploaded to WordPress via /api/upload-image
+    const imageIds = images;
 
     // 2. Find or create category for artist name
     const categoryId = await findOrCreateCategory(artistName);
@@ -238,14 +230,18 @@ export async function submitProduct(data: ProductFormData) {
     });
 
     // 7. Send email notification to admin
-    await sendProductSubmissionEmail({
-      artistName: `${profile.name} ${profile.surname}`,
-      artistEmail: session.user.email,
-      productTitle: title,
-      sellingPrice: sellingPrice.toFixed(2),
-      artistPayout,
-      exhibitionName,
-    });
+    try {
+      await sendProductSubmissionEmail({
+        artistName: `${profile.name} ${profile.surname}`,
+        artistEmail: session.user.email,
+        productTitle: title,
+        sellingPrice: sellingPrice.toFixed(2),
+        artistPayout,
+        exhibitionName,
+      });
+    } catch (emailError) {
+      console.error('Submission email failed:', emailError);
+    }
 
     revalidatePath('/profile');
     revalidatePath('/products');

@@ -7,9 +7,14 @@ import { ImagePlus, X, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
+export interface UploadedImage {
+  previewUrl: string;
+  mediaId: number;
+}
+
 interface ImageUploadProps {
-  images: string[];
-  onImagesChange: (images: string[]) => void;
+  images: UploadedImage[];
+  onImagesChange: (images: UploadedImage[]) => void;
   maxImages?: number;
   disabled?: boolean;
 }
@@ -22,27 +27,36 @@ export function ImageUpload({
 }: ImageUploadProps) {
   const [isCompressing, setIsCompressing] = useState(false);
 
-  const compressImage = async (file: File): Promise<string> => {
-    const options = {
-      maxSizeMB: 1,
-      maxWidthOrHeight: 1920,
-      useWebWorker: true,
-      fileType: 'image/jpeg' as const,
-    };
-
+  const compressImage = async (file: File): Promise<File> => {
     try {
-      const compressedFile = await imageCompression(file, options);
-
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(compressedFile);
+      return await imageCompression(file, {
+        maxSizeMB: 0.8,
+        maxWidthOrHeight: 1920,
+        useWebWorker: true,
+        fileType: 'image/jpeg' as const,
       });
     } catch (error) {
       console.error('Image compression error:', error);
-      throw new Error('Failed to compress image');
+      throw new Error(`Could not process ${file.name}`);
     }
+  };
+
+  const uploadImage = async (file: File): Promise<number> => {
+    const body = new FormData();
+    body.append('file', file, 'image.jpg');
+
+    let response: Response;
+    try {
+      response = await fetch('/api/upload-image', { method: 'POST', body });
+    } catch {
+      throw new Error('Network error while uploading image');
+    }
+
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.mediaId) {
+      throw new Error(result?.error ?? `Upload failed (${response.status})`);
+    }
+    return result.mediaId as number;
   };
 
   const handleFileSelect = useCallback(
@@ -60,22 +74,30 @@ export function ImageUpload({
       setIsCompressing(true);
 
       try {
-        const compressedImages = await Promise.all(
-          filesToProcess.map(async (file) => {
-            // Validate file type
+        // Sequential keeps memory low on phones and each request small.
+        const uploaded: UploadedImage[] = [];
+        for (const file of filesToProcess) {
+          try {
             if (!file.type.startsWith('image/')) {
               throw new Error(`${file.name} is not an image`);
             }
-            return compressImage(file);
-          })
-        );
+            const compressed = await compressImage(file);
+            const mediaId = await uploadImage(compressed);
+            uploaded.push({
+              previewUrl: URL.createObjectURL(compressed),
+              mediaId,
+            });
+          } catch (error) {
+            toast.error(
+              error instanceof Error ? error.message : 'Failed to upload image'
+            );
+          }
+        }
 
-        onImagesChange([...images, ...compressedImages]);
-        toast.success(`${compressedImages.length} image(s) uploaded`);
-      } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : 'Failed to process images'
-        );
+        if (uploaded.length > 0) {
+          onImagesChange([...images, ...uploaded]);
+          toast.success(`${uploaded.length} image(s) uploaded`);
+        }
       } finally {
         setIsCompressing(false);
         // Reset input
@@ -86,6 +108,7 @@ export function ImageUpload({
   );
 
   const removeImage = (index: number) => {
+    URL.revokeObjectURL(images[index].previewUrl);
     const newImages = images.filter((_, i) => i !== index);
     onImagesChange(newImages);
   };
@@ -101,9 +124,10 @@ export function ImageUpload({
               className="relative aspect-square rounded-lg overflow-hidden border border-stone-200 bg-stone-50"
             >
               <Image
-                src={image}
+                src={image.previewUrl}
                 alt={`Upload ${index + 1}`}
                 fill
+                unoptimized
                 className="object-cover"
               />
               <button
@@ -153,7 +177,7 @@ export function ImageUpload({
               <>
                 <Loader2 className="h-10 w-10 text-stone-400 animate-spin" />
                 <span className="text-sm text-stone-600">
-                  Compressing images...
+                  Uploading images...
                 </span>
               </>
             ) : (
