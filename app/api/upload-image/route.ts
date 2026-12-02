@@ -44,13 +44,16 @@ export async function POST(request: Request) {
       .toString(36)
       .slice(2, 8)}.${ext}`;
 
-    const mediaId = await uploadMedia(
+    const media = await uploadMedia(
       Buffer.from(await file.arrayBuffer()),
       file.type,
       filename,
     );
 
-    return NextResponse.json({ mediaId });
+    return NextResponse.json({
+      mediaId: media.id,
+      sourceUrl: media.sourceUrl,
+    });
   } catch (error) {
     console.error('Image upload error:', error);
     return NextResponse.json(

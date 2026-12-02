@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   submitProduct,
@@ -8,6 +8,13 @@ import {
   getExistingTags,
   type ProductFormData,
 } from '@/lib/actions/products';
+import {
+  clearProductDraft,
+  emptyProductFormData,
+  isProductDraftEmpty,
+  loadProductDraft,
+  saveProductDraft,
+} from '@/lib/product-draft';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -34,20 +41,13 @@ export function ProductForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [categories, setCategories] = useState<CategoryTag[]>([]);
   const [tags, setTags] = useState<CategoryTag[]>([]);
-
-  const [formData, setFormData] = useState({
-    title: '',
-    sellingPrice: '',
-    artistName: '',
-    exhibitionName: '',
-    fullDescription: '',
-    shortDescription: '',
-    length: '',
-    width: '',
-    medium: '',
-  });
-
+  const [draftReady, setDraftReady] = useState(false);
+  const [formData, setFormData] = useState(emptyProductFormData);
   const [images, setImages] = useState<UploadedImage[]>([]);
+  // Skip leave warning right after a successful submit navigation
+  const allowLeaveRef = useRef(false);
+
+  const hasUnsavedWork = !isProductDraftEmpty(formData, images);
 
   useEffect(() => {
     async function loadOptions() {
@@ -61,6 +61,35 @@ export function ProductForm() {
     loadOptions();
   }, []);
 
+  // Restore draft once on mount
+  useEffect(() => {
+    const draft = loadProductDraft();
+    if (draft && !isProductDraftEmpty(draft.formData, draft.images)) {
+      setFormData(draft.formData);
+      setImages(draft.images);
+      toast.message('Restored your unsaved artwork draft');
+    }
+    setDraftReady(true);
+  }, []);
+
+  // Persist draft whenever fields/images change
+  useEffect(() => {
+    if (!draftReady) return;
+    saveProductDraft(formData, images);
+  }, [formData, images, draftReady]);
+
+  // Warn on browser close / refresh with unsaved work
+  useEffect(() => {
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (allowLeaveRef.current || !hasUnsavedWork) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedWork]);
+
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
@@ -72,8 +101,26 @@ export function ProductForm() {
     ? (parseFloat(formData.sellingPrice) * 0.55).toFixed(2)
     : '0.00';
 
+  const handleCancel = () => {
+    if (hasUnsavedWork) {
+      const confirmed = window.confirm(
+        'Discard your unsaved artwork draft and leave this page?',
+      );
+      if (!confirmed) return;
+      clearProductDraft();
+      allowLeaveRef.current = true;
+    }
+    router.back();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!formData.artistName.trim()) {
+      toast.error('Please enter an artist name');
+      document.getElementById('artistName')?.focus();
+      return;
+    }
 
     if (images.length === 0) {
       toast.error('Please upload at least one image');
@@ -103,6 +150,8 @@ export function ProductForm() {
         return;
       }
 
+      clearProductDraft();
+      allowLeaveRef.current = true;
       toast.success(
         'Artwork submitted successfully! The gallery will review it shortly.',
       );
@@ -120,6 +169,13 @@ export function ProductForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {hasUnsavedWork && (
+        <p className="text-sm text-stone-500">
+          Draft saved on this device — you can leave and come back without
+          losing your progress.
+        </p>
+      )}
+
       {/* Basic Information */}
       <Card>
         <CardHeader>
@@ -132,7 +188,7 @@ export function ProductForm() {
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2 sm:col-span-2">
+          <div className="space-y-2 sm:col-span-2 scroll-mt-24">
             <Label htmlFor="title">Title</Label>
             <Input
               id="title"
@@ -140,6 +196,7 @@ export function ProductForm() {
               value={formData.title}
               onChange={handleChange}
               placeholder="Enter artwork title"
+              className="scroll-mt-24"
               required
               disabled={isLoading}
             />
@@ -147,15 +204,17 @@ export function ProductForm() {
 
           <div className="space-y-2">
             <Label htmlFor="artistName">Artist Name</Label>
-            <ComboboxInput
-              value={formData.artistName}
-              onChange={(value) =>
-                setFormData((prev) => ({ ...prev, artistName: value }))
-              }
-              options={categories.map((c) => c.name)}
-              placeholder="Select or enter artist name"
-              disabled={isLoading}
-            />
+            <div id="artistName">
+              <ComboboxInput
+                value={formData.artistName}
+                onChange={(value) =>
+                  setFormData((prev) => ({ ...prev, artistName: value }))
+                }
+                options={categories.map((c) => c.name)}
+                placeholder="Select or enter artist name"
+                disabled={isLoading}
+              />
+            </div>
             <p className="text-xs text-stone-500">
               This will be set as a product category
             </p>
@@ -207,7 +266,7 @@ export function ProductForm() {
                   value={formData.sellingPrice}
                   onChange={handleChange}
                   placeholder="0.00"
-                  className="pl-8"
+                  className="pl-8 scroll-mt-24"
                   required
                   disabled={isLoading}
                 />
@@ -284,6 +343,7 @@ export function ProductForm() {
               value={formData.length}
               onChange={handleChange}
               placeholder="e.g., 500"
+              className="scroll-mt-24"
               required
               disabled={isLoading}
             />
@@ -298,6 +358,7 @@ export function ProductForm() {
               value={formData.width}
               onChange={handleChange}
               placeholder="e.g., 400"
+              className="scroll-mt-24"
               required
               disabled={isLoading}
             />
@@ -310,6 +371,7 @@ export function ProductForm() {
               value={formData.medium}
               onChange={handleChange}
               placeholder="e.g., Oil on Canvas"
+              className="scroll-mt-24"
               required
               disabled={isLoading}
             />
@@ -343,7 +405,7 @@ export function ProductForm() {
         <Button
           type="button"
           variant="outline"
-          onClick={() => router.back()}
+          onClick={handleCancel}
           disabled={isLoading}
         >
           Cancel

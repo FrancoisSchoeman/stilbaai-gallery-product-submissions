@@ -41,7 +41,9 @@ export function ImageUpload({
     }
   };
 
-  const uploadImage = async (file: File): Promise<number> => {
+  const uploadImage = async (
+    file: File,
+  ): Promise<{ mediaId: number; sourceUrl: string }> => {
     const body = new FormData();
     body.append('file', file, 'image.jpg');
 
@@ -56,7 +58,10 @@ export function ImageUpload({
     if (!response.ok || !result?.mediaId) {
       throw new Error(result?.error ?? `Upload failed (${response.status})`);
     }
-    return result.mediaId as number;
+    return {
+      mediaId: result.mediaId as number,
+      sourceUrl: (result.sourceUrl as string) || '',
+    };
   };
 
   const handleFileSelect = useCallback(
@@ -82,14 +87,19 @@ export function ImageUpload({
               throw new Error(`${file.name} is not an image`);
             }
             const compressed = await compressImage(file);
-            const mediaId = await uploadImage(compressed);
+            const blobPreview = URL.createObjectURL(compressed);
+            const { mediaId, sourceUrl } = await uploadImage(compressed);
             uploaded.push({
-              previewUrl: URL.createObjectURL(compressed),
+              // Prefer durable WP URL so drafts survive navigation / reload
+              previewUrl: sourceUrl || blobPreview,
               mediaId,
             });
+            if (sourceUrl) {
+              URL.revokeObjectURL(blobPreview);
+            }
           } catch (error) {
             toast.error(
-              error instanceof Error ? error.message : 'Failed to upload image'
+              error instanceof Error ? error.message : 'Failed to upload image',
             );
           }
         }
@@ -104,11 +114,14 @@ export function ImageUpload({
         e.target.value = '';
       }
     },
-    [images, maxImages, onImagesChange]
+    [images, maxImages, onImagesChange],
   );
 
   const removeImage = (index: number) => {
-    URL.revokeObjectURL(images[index].previewUrl);
+    const previewUrl = images[index].previewUrl;
+    if (previewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(previewUrl);
+    }
     const newImages = images.filter((_, i) => i !== index);
     onImagesChange(newImages);
   };

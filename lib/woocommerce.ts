@@ -192,7 +192,7 @@ export async function uploadMedia(
   buffer: Buffer,
   contentType: string,
   filename: string,
-): Promise<number> {
+): Promise<{ id: number; sourceUrl: string }> {
   const WP_MEDIA_URL =
     process.env.WP_MEDIA_URL || `${WC_URL}/wp-json/wp/v2/media`;
   const WP_USERNAME = process.env.WP_USERNAME;
@@ -219,5 +219,8 @@ export async function uploadMedia(
   }
 
   const mediaResponse = await response.json();
-  return mediaResponse.id;
+  return {
+    id: mediaResponse.id as number,
+    sourceUrl: (mediaResponse.source_url as string) || '',
+  };
 }
