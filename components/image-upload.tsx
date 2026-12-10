@@ -7,6 +7,9 @@ import { ImagePlus, X, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
+const ALLOWED_UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+
 export interface UploadedImage {
   previewUrl: string;
   mediaId: number;
@@ -15,6 +18,7 @@ export interface UploadedImage {
 interface ImageUploadProps {
   images: UploadedImage[];
   onImagesChange: (images: UploadedImage[]) => void;
+  onUploadingChange?: (uploading: boolean) => void;
   maxImages?: number;
   disabled?: boolean;
 }
@@ -22,6 +26,7 @@ interface ImageUploadProps {
 export function ImageUpload({
   images,
   onImagesChange,
+  onUploadingChange,
   maxImages = 3,
   disabled = false,
 }: ImageUploadProps) {
@@ -37,6 +42,13 @@ export function ImageUpload({
       });
     } catch (error) {
       console.error('Image compression error:', error);
+      // Fall back to original file if it is already an accepted format and under the server limit
+      if (
+        ALLOWED_UPLOAD_TYPES.includes(file.type) &&
+        file.size <= MAX_UPLOAD_BYTES
+      ) {
+        return file;
+      }
       throw new Error(`Could not process ${file.name}`);
     }
   };
@@ -77,6 +89,7 @@ export function ImageUpload({
 
       const filesToProcess = Array.from(files).slice(0, remainingSlots);
       setIsCompressing(true);
+      onUploadingChange?.(true);
 
       try {
         // Sequential keeps memory low on phones and each request small.
@@ -110,11 +123,12 @@ export function ImageUpload({
         }
       } finally {
         setIsCompressing(false);
+        onUploadingChange?.(false);
         // Reset input
         e.target.value = '';
       }
     },
-    [images, maxImages, onImagesChange],
+    [images, maxImages, onImagesChange, onUploadingChange],
   );
 
   const removeImage = (index: number) => {

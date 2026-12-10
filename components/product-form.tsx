@@ -39,6 +39,7 @@ interface CategoryTag {
 export function ProductForm() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const [isUploadingImages, setIsUploadingImages] = useState(false);
   const [categories, setCategories] = useState<CategoryTag[]>([]);
   const [tags, setTags] = useState<CategoryTag[]>([]);
   const [draftReady, setDraftReady] = useState(false);
@@ -119,6 +120,11 @@ export function ProductForm() {
     if (!formData.artistName.trim()) {
       toast.error('Please enter an artist name');
       document.getElementById('artistName')?.focus();
+      return;
+    }
+
+    if (isUploadingImages) {
+      toast.error('Please wait for images to finish uploading');
       return;
     }
 
@@ -204,17 +210,16 @@ export function ProductForm() {
 
           <div className="space-y-2">
             <Label htmlFor="artistName">Artist Name</Label>
-            <div id="artistName">
-              <ComboboxInput
-                value={formData.artistName}
-                onChange={(value) =>
-                  setFormData((prev) => ({ ...prev, artistName: value }))
-                }
-                options={categories.map((c) => c.name)}
-                placeholder="Select or enter artist name"
-                disabled={isLoading}
-              />
-            </div>
+            <ComboboxInput
+              id="artistName"
+              value={formData.artistName}
+              onChange={(value) =>
+                setFormData((prev) => ({ ...prev, artistName: value }))
+              }
+              options={categories.map((c) => c.name)}
+              placeholder="Select or enter artist name"
+              disabled={isLoading}
+            />
             <p className="text-xs text-stone-500">
               This will be set as a product category
             </p>
@@ -223,6 +228,7 @@ export function ProductForm() {
           <div className="space-y-2">
             <Label htmlFor="exhibitionName">Exhibition Name (Optional)</Label>
             <ComboboxInput
+              id="exhibitionName"
               value={formData.exhibitionName}
               onChange={(value) =>
                 setFormData((prev) => ({ ...prev, exhibitionName: value }))
@@ -394,6 +400,7 @@ export function ProductForm() {
           <ImageUpload
             images={images}
             onImagesChange={setImages}
+            onUploadingChange={setIsUploadingImages}
             maxImages={3}
             disabled={isLoading}
           />
@@ -406,19 +413,24 @@ export function ProductForm() {
           type="button"
           variant="outline"
           onClick={handleCancel}
-          disabled={isLoading}
+          disabled={isLoading || isUploadingImages}
         >
           Cancel
         </Button>
         <Button
           type="submit"
           className="bg-stone-900 hover:bg-stone-800"
-          disabled={isLoading}
+          disabled={isLoading || isUploadingImages}
         >
           {isLoading ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               Submitting...
+            </>
+          ) : isUploadingImages ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Uploading images...
             </>
           ) : (
             'Submit Artwork'

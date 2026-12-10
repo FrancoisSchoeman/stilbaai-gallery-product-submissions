@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { Check, ChevronDown } from 'lucide-react';
 
 interface ComboboxInputProps {
+  id?: string;
   value: string;
   onChange: (value: string) => void;
   options: string[];
@@ -14,6 +15,7 @@ interface ComboboxInputProps {
 }
 
 export function ComboboxInput({
+  id,
   value,
   onChange,
   options,
@@ -66,12 +68,13 @@ export function ComboboxInput({
     <div ref={containerRef} className="relative">
       <div className="relative">
         <Input
+          id={id}
           value={inputValue}
           onChange={handleInputChange}
           onFocus={() => setOpen(true)}
           placeholder={placeholder}
           disabled={disabled}
-          className="pr-8"
+          className="pr-8 scroll-mt-24"
         />
         <button
           type="button"
@@ -104,13 +107,16 @@ export function ComboboxInput({
         </div>
       )}
 
-      {open && inputValue && !options.includes(inputValue) && (
-        <div className="absolute z-50 w-full mt-1 bg-white border border-stone-200 rounded-md shadow-lg">
-          <div className="px-3 py-2 text-sm text-stone-500">
-            Press enter to create &quot;{inputValue}&quot;
+      {open &&
+        filteredOptions.length === 0 &&
+        inputValue.trim() &&
+        !options.includes(inputValue.trim()) && (
+          <div className="absolute z-50 w-full mt-1 bg-white border border-stone-200 rounded-md shadow-lg">
+            <div className="px-3 py-2 text-sm text-stone-500">
+              Will create new entry &quot;{inputValue.trim()}&quot;
+            </div>
           </div>
-        </div>
-      )}
+        )}
     </div>
   );
 }

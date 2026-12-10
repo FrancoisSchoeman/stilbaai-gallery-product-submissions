@@ -17,15 +17,15 @@ import {
 import { sendProductSubmissionEmail } from './email';
 
 const productSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
+  title: z.string().trim().min(1, 'Title is required'),
   sellingPrice: z.number().min(1, 'Selling price must be greater than 0'),
-  artistName: z.string().min(1, 'Artist name is required'),
-  exhibitionName: z.string().optional(),
+  artistName: z.string().trim().min(1, 'Artist name is required'),
+  exhibitionName: z.string().trim().optional(),
   fullDescription: z.string().optional(),
   shortDescription: z.string().optional(),
   length: z.number().min(1, 'Length is required'),
   width: z.number().min(1, 'Width is required'),
-  medium: z.string().min(1, 'Medium is required'),
+  medium: z.string().trim().min(1, 'Medium is required'),
   images: z
     .array(z.number().int().positive())
     .min(1, 'At least one image is required')
